@@ -44057,7 +44057,7 @@ loc_1EBE6:
 	andi.b	#$38,d1
 	bne.s	+
 	addq.w	#8,d2
-    if FixBugs
+    if fixBugs
 	; Sonic's push sensor doesn't account for his smaller rolling hitbox,
 	; making it more likely that they will be stopped by a shallow slope.
 	btst	#status.player.rolling,status(a0)	; is Sonic rolling?
