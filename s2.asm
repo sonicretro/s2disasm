@@ -14947,11 +14947,20 @@ InitCameraValues:
 	bne.s	+			; if yes, branch
 	move.w	d0,(Camera_BG_Y_pos).w
 	move.w	d0,(Camera_BG2_Y_pos).w
+    if fixBugs
+	; This is also saved/restored for lampposts, but not for initial level loads.
+	; It's technically not really needed, but should be here for consistency.
+	move.w	d0,(Camera_BG3_Y_pos).w
+    endif
 	move.w	d1,(Camera_BG_X_pos).w
 	move.w	d1,(Camera_BG2_X_pos).w
 	move.w	d1,(Camera_BG3_X_pos).w
 	move.w	d0,(Camera_BG_Y_pos_P2).w
 	move.w	d0,(Camera_BG2_Y_pos_P2).w
+    if fixBugs
+	; Ditto.
+	move.w	d0,(Camera_BG3_Y_pos_P2).w
+    endif
 	move.w	d1,(Camera_BG_X_pos_P2).w
 	move.w	d1,(Camera_BG2_X_pos_P2).w
 	move.w	d1,(Camera_BG3_X_pos_P2).w
