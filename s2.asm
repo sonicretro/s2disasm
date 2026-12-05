@@ -44057,6 +44057,13 @@ loc_1EBE6:
 	andi.b	#$38,d1
 	bne.s	+
 	addq.w	#8,d2
+    if FixBugs
+	; Sonic's push sensor doesn't account for his smaller rolling hitbox,
+	; making it more likely that they will be stopped by a shallow slope.
+	btst	#status.player.rolling,status(a0)	; is Sonic rolling?
+	beq.s	+				; if not, branch
+	subq.w	#5,d2				; if so, move push sensor up a bit
+    endif
 +
 	cmpi.b	#$40,d0
 	beq.w	CheckLeftWallDist_Part2		; Player is going mostly left
