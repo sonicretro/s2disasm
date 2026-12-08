@@ -26027,9 +26027,9 @@ super_shoes:
 	bne.s	super_shoes_Tails	; if not, branch
 	cmpi.w	#2,(Player_mode).w	; is player using Tails?
 	beq.s	super_shoes_Tails	; if yes, branch
-	move.w	#$C00,(Sonic_top_speed).w	; set stats
-	move.w	#$18,(Sonic_acceleration).w
-	move.w	#$80,(Sonic_deceleration).w
+	move.w	#son_maxspeed*2,(Sonic_top_speed).w	; set stats
+	move.w	#son_acceleration*2,(Sonic_acceleration).w
+	move.w	#son_deceleration,(Sonic_deceleration).w
 	bra.s	+
 ; ---------------------------------------------------------------------------
 ;loc_12A10:
@@ -26302,9 +26302,9 @@ qmark_monitor:
 	move.b	#$81,(MainCharacter+obj_control).w
 	move.b	#AniIDSupSonAni_Transform,(MainCharacter+anim).w	; use transformation animation
 	move.b	#ObjID_SuperSonicStars,(SuperSonicStars+id).w	; load Obj7E (Super Sonic stars object) at $FFFFD040
-	move.w	#$A00,(Sonic_top_speed).w
-	move.w	#$30,(Sonic_acceleration).w
-	move.w	#$100,(Sonic_deceleration).w
+	move.w	#supson_maxspeed,(Sonic_top_speed).w
+	move.w	#supson_acceleration,(Sonic_acceleration).w
+	move.w	#supson_deceleration,(Sonic_deceleration).w
 	move.w	#0,(MainCharacter+invincibility_time).w
 	bset	#status_secondary.invincible,status_secondary(a1)
 	move.w	#SndID_SuperTransform,d0
@@ -36244,9 +36244,17 @@ loc_19F4C:
 
 
 ; ===========================================================================
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Object 01 - Sonic
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
+son_maxspeed		= $600					; Sonic's max speed
+son_acceleration	= $C					; Sonic's acceleration
+son_deceleration	= $80					; Sonic's deceleration
+son_jumpspeed		= $680					; Sonic's jump speed
+supson_maxspeed		= $A00					; Super Sonic's max speed
+supson_acceleration	= $30					; Super Sonic's acceleration
+supson_deceleration	= $100					; Super Sonic's deceleration
+; ---------------------------------------------------------------------------
 ; Sprite_19F50: Object_Sonic:
 Obj01:
 	; a0=character
@@ -36272,20 +36280,20 @@ Obj01_Index:	offsetTable
 ; ===========================================================================
 ; loc_19F76: Obj_01_Sub_0: Obj01_Main:
 Obj01_Init:
-	addq.b	#2,routine(a0)	; => Obj01_Control
-	move.b	#38/2,y_radius(a0)	; this sets Sonic's collision height (2*pixels)
-	move.b	#18/2,x_radius(a0) 	; this sets Sonic's Collision width (2*pixels)
-	move.l	#MapUnc_Sonic,mappings(a0)	; load Sonic's mappings
-	move.b	#2,priority(a0)				; set sprite priority
-	move.b	#48/2,width_pixels(a0)		; set render width
+	addq.b	#2,routine(a0)					; => Obj01_Control
+	move.b	#38/2,y_radius(a0)				; this sets Sonic's collision height (2*pixels)
+	move.b	#18/2,x_radius(a0) 				; this sets Sonic's Collision width (2*pixels)
+	move.l	#MapUnc_Sonic,mappings(a0)			; load Sonic's mappings
+	move.b	#2,priority(a0)					; set sprite priority
+	move.b	#48/2,width_pixels(a0)				; set render width
 	move.b	#1<<render_flags.level_fg,render_flags(a0)	; set to playfield-positioned mode
-	move.w	#$600,(Sonic_top_speed).w	; set Sonic's top speed
-	move.w	#$C,(Sonic_acceleration).w	; set Sonic's acceleration
-	move.w	#$80,(Sonic_deceleration).w	; set Sonic's deceleration
-	tst.b	(Last_star_pole_hit).w	; is Sonic starting at a checkpoint?
-	bne.s	Obj01_Init_Continued	; if so, branch
+	move.w	#son_maxspeed,(Sonic_top_speed).w		; set Sonic's top speed
+	move.w	#son_acceleration,(Sonic_acceleration).w	; set Sonic's acceleration
+	move.w	#son_deceleration,(Sonic_deceleration).w	; set Sonic's deceleration
+	tst.b	(Last_star_pole_hit).w				; is Sonic starting at a checkpoint?
+	bne.s	Obj01_Init_Continued				; if so, branch
 	move.w	#make_art_tile(ArtTile_ArtUnc_Sonic,0,0),art_tile(a0)	; load Sonic's art
-	bsr.w	Adjust2PArtPointer	; adjust Sonic's art pointer if in 2-player mode
+	bsr.w	Adjust2PArtPointer				; adjust Sonic's art pointer if in 2-player mode
 	move.b	#$C,top_solid_bit(a0)
 	move.b	#$D,lrb_solid_bit(a0)
 	move.w	x_pos(a0),(Saved_x_pos).w
@@ -36404,16 +36412,16 @@ Obj01_ChkShoes:
 	beq.s	Obj01_ExitChk					; if not, branch
 	tst.w	speedshoes_time(a0)				; is there time remaining for speed shoes?
 	beq.s	Obj01_ExitChk					; if not, branch
-	subq.w	#1,speedshoes_time(a0)			; subtract 1 from time
+	subq.w	#1,speedshoes_time(a0)				; subtract 1 from time
 	bne.s	Obj01_ExitChk					; if time remains, branch
-	move.w	#$600,(Sonic_top_speed).w		; restore Sonic's default top speed
-	move.w	#$C,(Sonic_acceleration).w 		; restore Sonic's default acceleration
-	move.w	#$80,(Sonic_deceleration).w		; restore Sonic's default deceleration
-	tst.b	(Super_Sonic_flag).w			; is Sonic in his Super form?
+	move.w	#son_maxspeed,(Sonic_top_speed).w		; restore Sonic's default top speed
+	move.w	#son_acceleration,(Sonic_acceleration).w 	; restore Sonic's default acceleration
+	move.w	#son_deceleration,(Sonic_deceleration).w	; restore Sonic's default deceleration
+	tst.b	(Super_Sonic_flag).w				; is Sonic in his Super form?
 	beq.s	Obj01_RmvSpeed					; if not, branch
-	move.w	#$A00,(Sonic_top_speed).w		; restore Super Sonic's top speed
-	move.w	#$30,(Sonic_acceleration).w		; restore Super Sonic's acceleration
-	move.w	#$100,(Sonic_deceleration).w	; restore Super Sonic's deceleration
+	move.w	#supson_maxspeed,(Sonic_top_speed).w		; restore Super Sonic's top speed
+	move.w	#supson_acceleration,(Sonic_acceleration).w	; restore Super Sonic's acceleration
+	move.w	#supson_deceleration,(Sonic_deceleration).w	; restore Super Sonic's deceleration
 ; loc_1A14A:
 Obj01_RmvSpeed:
 	bclr	#status_secondary.speed_shoes,status_secondary(a0)	; remove speed shoes
@@ -36479,14 +36487,14 @@ Obj01_InWater:
 	move.b	#ObjID_SmallBubbles,(Sonic_BreathingBubbles+id).w ; load Obj0A (Sonic's breathing bubbles) at $FFFFD080
 	move.b	#$81,(Sonic_BreathingBubbles+subtype).w	; prepare subtype so it sets itself to Drown_Countdown
 	move.l	a0,(Sonic_BreathingBubbles+obj0a_character).w
-	move.w	#$300,(Sonic_top_speed).w	; change Sonic's top speed
-	move.w	#6,(Sonic_acceleration).w	; change Sonic's acceleration
-	move.w	#$40,(Sonic_deceleration).w	; change Sonic's deceleration
-	tst.b	(Super_Sonic_flag).w		; is Sonic in his Super form?
-	beq.s	+							; if not, branch
-	move.w	#$500,(Sonic_top_speed).w	; change Super Sonic's top speed
-	move.w	#$18,(Sonic_acceleration).w	; change Super Sonic's acceleration
-	move.w	#$80,(Sonic_deceleration).w	; change Super Sonic's deceleration
+	move.w	#son_maxspeed/2,(Sonic_top_speed).w		; change Sonic's top speed
+	move.w	#son_acceleration/2,(Sonic_acceleration).w	; change Sonic's acceleration
+	move.w	#son_deceleration/2,(Sonic_deceleration).w	; change Sonic's deceleration
+	tst.b	(Super_Sonic_flag).w				; is Sonic in his Super form?
+	beq.s	+						; if not, branch
+	move.w	#supson_maxspeed/2,(Sonic_top_speed).w		; change Super Sonic's top speed
+	move.w	#supson_acceleration/2,(Sonic_acceleration).w	; change Super Sonic's acceleration
+	move.w	#supson_deceleration/2,(Sonic_deceleration).w	; change Super Sonic's deceleration
 +
 	asr.w	x_vel(a0)		; half X-speed when entering water
 	asr.w	y_vel(a0)		; divide Y-speed by 4 when entering water
@@ -36503,14 +36511,14 @@ Obj01_OutWater:
 
 	movea.l	a0,a1
 	bsr.w	ResumeMusic	; replenish air and resume music if necessary
-	move.w	#$600,(Sonic_top_speed).w		; restore Sonic's default top speed
-	move.w	#$C,(Sonic_acceleration).w		; restore Sonic's default acceleration
-	move.w	#$80,(Sonic_deceleration).w		; restore Sonic's default deceleration
-	tst.b	(Super_Sonic_flag).w			; is Sonic in his Super form?
-	beq.s	+								; if not, branch
-	move.w	#$A00,(Sonic_top_speed).w		; restore Super Sonic's top speed
-	move.w	#$30,(Sonic_acceleration).w		; restore Super Sonic's acceleration
-	move.w	#$100,(Sonic_deceleration).w	; restore Super Sonic's deceleration
+	move.w	#son_maxspeed,(Sonic_top_speed).w		; restore Sonic's default top speed
+	move.w	#son_acceleration,(Sonic_acceleration).w	; restore Sonic's default acceleration
+	move.w	#son_deceleration,(Sonic_deceleration).w	; restore Sonic's default deceleration
+	tst.b	(Super_Sonic_flag).w				; is Sonic in his Super form?
+	beq.s	+						; if not, branch
+	move.w	#supson_maxspeed,(Sonic_top_speed).w		; restore Super Sonic's top speed
+	move.w	#supson_acceleration,(Sonic_acceleration).w	; restore Super Sonic's acceleration
+	move.w	#supson_deceleration,(Sonic_deceleration).w	; restore Super Sonic's deceleration
 +
 	cmpi.b	#4,routine(a0)	; is Sonic falling back from getting hurt?
 	beq.s	+		; if yes, branch
@@ -37447,14 +37455,14 @@ Sonic_Jump:
 	bsr.w	CalcRoomOverHead
 	cmpi.w	#6,d1			; does Sonic have enough room to jump?
 	blt.w	return_1AAE6		; if not, branch
-	move.w	#$680,d2
+	move.w	#son_jumpspeed,d2
 	tst.b	(Super_Sonic_flag).w
 	beq.s	+
-	move.w	#$800,d2	; set higher jump speed if super
+	move.w	#son_jumpspeed+$180,d2	; set higher jump speed if super
 +
 	btst	#status.player.underwater,status(a0)	; Test if underwater
 	beq.s	+
-	move.w	#$380,d2	; set lower jump speed if underwater
+	move.w	#son_jumpspeed-$300,d2	; set lower jump speed if underwater
 +
 	moveq	#0,d0
 	move.b	angle(a0),d0
@@ -37575,9 +37583,9 @@ Sonic_CheckGoSuper:
 	move.b	#$81,obj_control(a0)
 	move.b	#AniIDSupSonAni_Transform,anim(a0)			; use transformation animation
 	move.b	#ObjID_SuperSonicStars,(SuperSonicStars+id).w ; load Obj7E (Super Sonic stars object) at $FFFFD040
-	move.w	#$A00,(Sonic_top_speed).w
-	move.w	#$30,(Sonic_acceleration).w
-	move.w	#$100,(Sonic_deceleration).w
+	move.w	#supson_maxspeed,(Sonic_top_speed).w
+	move.w	#supson_acceleration,(Sonic_acceleration).w
+	move.w	#supson_deceleration,(Sonic_deceleration).w
 	move.w	#0,invincibility_time(a0)
 	bset	#status_secondary.invincible,status_secondary(a0)	; make Sonic invincible
 	move.w	#SndID_SuperTransform,d0
@@ -37627,14 +37635,14 @@ Sonic_RevertToNormal:
 	move.b	#0,(Super_Sonic_flag).w
 	move.b	#AniIDSonAni_Run,prev_anim(a0)	; Force Sonic's animation to restart
 	move.w	#1,invincibility_time(a0)	; Remove invincibility
-	move.w	#$600,(Sonic_top_speed).w
-	move.w	#$C,(Sonic_acceleration).w
-	move.w	#$80,(Sonic_deceleration).w
+	move.w	#son_maxspeed,(Sonic_top_speed).w
+	move.w	#son_acceleration,(Sonic_acceleration).w
+	move.w	#son_deceleration,(Sonic_deceleration).w
 	btst	#status.player.underwater,status(a0)	; Check if underwater, return if not
 	beq.s	return_1AC3C
-	move.w	#$300,(Sonic_top_speed).w
-	move.w	#6,(Sonic_acceleration).w
-	move.w	#$40,(Sonic_deceleration).w
+	move.w	#son_maxspeed/2,(Sonic_top_speed).w
+	move.w	#son_acceleration/2,(Sonic_acceleration).w
+	move.w	#son_deceleration/2,(Sonic_deceleration).w
 
 return_1AC3C:
 	rts
@@ -38964,9 +38972,14 @@ return_1B89A:
 
 
 ; ===========================================================================
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Object 02 - Tails
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
+tails_maxspeed		= $600					; Tails' max speed
+tails_acceleration	= $C					; Tails' acceleration
+tails_deceleration	= $80					; Tails' deceleration
+tails_jumpspeed		= $680					; Tails' jump speed
+; ---------------------------------------------------------------------------
 ; Sprite_1B8A4: Object_Tails:
 Obj02:
 	; a0=character
@@ -38999,9 +39012,9 @@ Obj02_Init:
 	move.b	#2,priority(a0)
 	move.b	#48/2,width_pixels(a0)
 	move.b	#1<<render_flags.on_screen|1<<render_flags.level_fg,render_flags(a0) ; render_flags(Tails) = $80 | initial render_flags(Sonic)
-	move.w	#$600,(Tails_top_speed).w	; set Tails' top speed
-	move.w	#$C,(Tails_acceleration).w	; set Tails' acceleration
-	move.w	#$80,(Tails_deceleration).w	; set Tails' deceleration
+	move.w	#tails_maxspeed,(Tails_top_speed).w	; set Tails' top speed
+	move.w	#tails_acceleration,(Tails_acceleration).w	; set Tails' acceleration
+	move.w	#tails_deceleration,(Tails_deceleration).w	; set Tails' deceleration
 	cmpi.w	#2,(Player_mode).w
 	bne.s	Obj02_Init_2Pmode
 	tst.b	(Last_star_pole_hit).w
@@ -39142,9 +39155,9 @@ Obj02_ChkShoes:		; Checks if Speed Shoes have expired and disables them if they 
 	beq.s	Obj02_ExitChk
 	subq.w	#1,speedshoes_time(a0)
 	bne.s	Obj02_ExitChk
-	move.w	#$600,(Tails_top_speed).w
-	move.w	#$C,(Tails_acceleration).w
-	move.w	#$80,(Tails_deceleration).w
+	move.w	#tails_maxspeed,(Tails_top_speed).w
+	move.w	#tails_acceleration,(Tails_acceleration).w
+	move.w	#tails_deceleration,(Tails_deceleration).w
 ; Obj02_RmvSpeed:
 	bclr	#status_secondary.speed_shoes,status_secondary(a0)
 	move.w	#MusID_SlowDown,d0	; Slow down tempo
@@ -39647,9 +39660,9 @@ Obj02_InWater:
 	move.b	#ObjID_SmallBubbles,(Tails_BreathingBubbles+id).w ; load Obj0A (tail's breathing bubbles) at $FFFFD0C0
 	move.b	#$81,(Tails_BreathingBubbles+subtype).w
 	move.l	a0,(Tails_BreathingBubbles+obj0a_character).w ; set its parent to be this (obj0A uses $3C instead of $3E for some reason)
-	move.w	#$300,(Tails_top_speed).w
-	move.w	#6,(Tails_acceleration).w
-	move.w	#$40,(Tails_deceleration).w
+	move.w	#tails_maxspeed/2,(Tails_top_speed).w
+	move.w	#tails_acceleration/2,(Tails_acceleration).w
+	move.w	#tails_deceleration/2,(Tails_deceleration).w
 	asr	x_vel(a0)
 	asr	y_vel(a0)
 	asr	y_vel(a0)
@@ -39665,9 +39678,9 @@ Obj02_OutWater:
 
 	movea.l	a0,a1
 	bsr.w	ResumeMusic
-	move.w	#$600,(Tails_top_speed).w
-	move.w	#$C,(Tails_acceleration).w
-	move.w	#$80,(Tails_deceleration).w
+	move.w	#tails_maxspeed,(Tails_top_speed).w
+	move.w	#tails_acceleration,(Tails_acceleration).w
+	move.w	#tails_deceleration,(Tails_deceleration).w
 
 	cmpi.b	#4,routine(a0)	; is Tails falling back from getting hurt?
 	beq.s	+		; if yes, branch
@@ -40473,10 +40486,10 @@ Tails_Jump:
 	bsr.w	CalcRoomOverHead
 	cmpi.w	#6,d1		; does Tails have enough room to jump?
 	blt.w	return_1C6C2	; if not, branch
-	move.w	#$680,d2
+	move.w	#tails_jumpspeed,d2
 	btst	#status.player.underwater,status(a0)	; Test if underwater
 	beq.s	+
-	move.w	#$380,d2	; set lower jump speed if underwater
+	move.w	#tails_jumpspeed-$300,d2	; set lower jump speed if underwater
 +
 	moveq	#0,d0
 	move.b	angle(a0),d0
@@ -79247,9 +79260,9 @@ ObjB2_Move_Leader_edge:
 	clr.w	x_vel(a1)
 	clr.w	y_vel(a1)
 	clr.w	inertia(a1)
-	move.w	#$600,(Sonic_top_speed).w
-	move.w	#$C,(Sonic_acceleration).w
-	move.w	#$80,(Sonic_deceleration).w
+	move.w	#son_maxspeed,(Sonic_top_speed).w
+	move.w	#son_acceleration,(Sonic_acceleration).w
+	move.w	#son_deceleration,(Sonic_deceleration).w
 	bra.w	ObjB2_Waiting_animation
 ; ===========================================================================
 ; loc_3AA4C:
