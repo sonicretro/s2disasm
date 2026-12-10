@@ -6268,9 +6268,11 @@ CheckLoadSignpostArt:
 ; End of function CheckLoadSignpostArt
 
 
-
-
 ; ===========================================================================
+; >>> Demo inputs for title screen demos:
+; These are stored in a basic RLE format, with inputs followed by a byte
+; determining how long they should be held for.
+
 ; ---------------------------------------------------------------------------
 ; EHZ Demo Script (Sonic)
 ; ---------------------------------------------------------------------------
@@ -6542,74 +6544,85 @@ Demo_ARZ:
 	demoinput ,	$C
 	demoinput S,	1
 
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
-
-
-;sub_4E98:
+; ===========================================================================
+; ---------------------------------------------------------------------------
+; Subroutine to load 8x8 level tiles into VRAM
+; ---------------------------------------------------------------------------
+; sub_4E98:
 LoadZoneTiles:
-	moveq	#0,d0
-	move.b	(Current_Zone).w,d0
-	add.w	d0,d0
-	add.w	d0,d0
-	move.w	d0,d1
-	add.w	d0,d0
-	add.w	d1,d0
-	lea	(LevelArtPointers).l,a2
-	lea	(a2,d0.w),a2
-	move.l	(a2)+,d0
-	andi.l	#$FFFFFF,d0	; 8x8 tile pointer
-	movea.l	d0,a0
-	lea	(Chunk_Table).l,a1
-	bsr.w	KosDec
-	move.w	a1,d3
-	cmpi.b	#hill_top_zone,(Current_Zone).w
-	bne.s	+
-	lea	(ArtKos_HTZ).l,a0
-	lea	(Chunk_Table+tiles_to_bytes(ArtTile_ArtKos_NumTiles_HTZ_Main)).l,a1
-	bsr.w	KosDec	; patch for HTZ
-	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_HTZ),d3
-+
-	cmpi.b	#wing_fortress_zone,(Current_Zone).w
-	bne.s	+
-	lea	(ArtKos_WFZ).l,a0
-	lea	(Chunk_Table+tiles_to_bytes(ArtTile_ArtKos_NumTiles_WFZ_Main)).l,a1
-	bsr.w	KosDec	; patch for WFZ
-	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_WFZ),d3
-+
-	cmpi.b	#death_egg_zone,(Current_Zone).w
-	bne.s	+
-	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_DEZ),d3
-+
-	move.w	d3,d7
-	andi.w	#$FFF,d3
-	lsr.w	#1,d3
-	rol.w	#4,d7
-	andi.w	#$F,d7
+	moveq	#0,d0						; clear d0
+	move.b	(Current_Zone).w,d0				; get zone ID to load
+	add.w	d0,d0						; d0 = 2
+	add.w	d0,d0						; d0 = 4
+	move.w	d0,d1						; d0 = 4, d1 = 4
+	add.w	d0,d0						; d0 = 8
+	add.w	d1,d0						; d0 = 12, size of a level art load block
+	lea	(LevelArtPointers).l,a2				; load level header data
+	lea	(a2,d0.w),a2					; advance to level header for current zone
 
--	move.w	d7,d2
-	lsl.w	#7,d2
-	lsl.w	#5,d2
-	move.l	#$FFFFFF,d1
-	move.w	d2,d1
-	jsr	(QueueDMATransfer).l
-	move.w	d7,-(sp)
-	move.b	#VintID_TitleCard,(Vint_routine).w
-	bsr.w	WaitForVint
-	bsr.w	RunPLC_RAM
-	move.w	(sp)+,d7
-	move.w	#$800,d3
-	dbf	d7,-
+	move.l	(a2)+,d0					; get 8x8 data pointer from level header
+	andi.l	#$FFFFFF,d0					; mask out the 1st PLC entry
+	movea.l	d0,a0						; move to a0 (for decompression)
+	lea	(Chunk_Table).l,a1				; set temporary target RAM buffer for 8x8 tiles
+	bsr.w	KosDec						; decompress Kosinski-compressed tile data to buffer
 
-	rts
+	move.w	a1,d3						; set location to load tiles into VRAM
+	; a1 contains (Chunk_Table + size of decompressed data) due to the call to KosDec,
+	; which means that d3 is the length of the data that should be decompressed.
+
+	cmpi.b	#hill_top_zone,(Current_Zone).w			; is this HTZ?
+	bne.s	.notHTZ						; if not, branch
+	lea	(ArtKos_HTZ).l,a0				; load 8x8 patch tiles into a0
+	lea	(Chunk_Table+tiles_to_bytes(ArtTile_ArtKos_NumTiles_HTZ_Main)).l,a1	; set temporary target RAM buffer for 8x8 patch tiles
+	bsr.w	KosDec						; decompress Kosinski-compressed tile data to buffer
+	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_HTZ),d3	; set location to load tiles into VRAM
+
+.notHTZ:
+	cmpi.b	#wing_fortress_zone,(Current_Zone).w		; is this WFZ?
+	bne.s	.notWFZ						; if not, branch
+	lea	(ArtKos_WFZ).l,a0				; load 8x8 patch tiles into a0
+	lea	(Chunk_Table+tiles_to_bytes(ArtTile_ArtKos_NumTiles_WFZ_Main)).l,a1	; set temporary target RAM buffer for 8x8 patch tiles
+	bsr.w	KosDec						; decompress Kosinski-compressed tile data to buffer
+	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_WFZ),d3	; set location to load tiles into VRAM
+
+.notWFZ:
+	cmpi.b	#death_egg_zone,(Current_Zone).w		; is this DEZ?
+	bne.s	.notDEZ						; if not, branch
+	move.w	#tiles_to_bytes(ArtTile_ArtKos_NumTiles_DEZ),d3	; set location to load tiles into VRAM
+
+.notDEZ:
+	; How the below code works is that it calculates the length of the data in order to
+	; determine how much needs to be decompressed using the DMA queue, as Kosinski cannot
+	; directly decompress graphics to VRAM. This decompresses $1000 bytes of data at a time
+	; in order to not potentially overflow into other parts of RAM. Sonic 3 would use this
+	; as a basis for Kosinki Moduled.
+	move.w	d3,d7						; move d3 to d7 for separate calculations
+	andi.w	#$FFF,d3					; remove high nibble of the high byte of the data,
+	lsr.w	#1,d3						; half the value of d3 so we get the DMA transfer length
+	rol.w	#4,d7						; rotate left length of decompressed data by one nibble
+	andi.w	#$F,d7						; only keep the low nibble of the low byte
+
+.loop:	move.w	d7,d2						; move d7 to d2
+	lsl.w	#7,d2						; shift d2 left by $C, d2 is now the size of the decompressed file rounded down to the nearest $1000 bytes, d2 becomes the 'destination address'
+	lsl.w	#5,d2						; (see above; we can only shift bits up to 7 times per instruction)
+	move.l	#$FFFFFF,d1					; fill d1 with $FF
+	move.w	d2,d1						; move d2 to d1, overwriting the last word of $FF's with d2, this turns d1 into 'Chunk_Table'+'however many $1000 bytes the decompressed art is', d1 becomes the 'source address'
+	jsr	(QueueDMATransfer).l				; transfer decompressed graphics into VRAM
+	move.w	d7,-(sp)					; store d7 in the stack
+	move.b	#VintID_TitleCard,(Vint_routine).w		; set VBlank routine to $0C
+	bsr.w	WaitForVint					; wait until VBlank has finished
+	bsr.w	RunPLC_RAM					; decompress other graphics if needed
+	move.w	(sp)+,d7					; restore d7 from the stack
+	move.w	#$1000/2,d3					; force DMA transfer length to $1000/2
+	dbf	d7,.loop					; loop for each $1000 bytes
+
+	rts							; return
 ; End of function LoadZoneTiles
 
 ; ===========================================================================
 
 	jmpTos JmpTo_loadZoneBlockMaps,JmpTo_DeformBgLayer,JmpTo_AniArt_Load,JmpTo_DrawInitialBG
-
-
-
 
 ; ===========================================================================
 ; loc_4F64:
