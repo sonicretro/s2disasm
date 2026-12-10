@@ -6134,121 +6134,137 @@ Osc_Data2:
 Osc_Data2_End:
 
 
-
+; ===========================================================================
 ; ---------------------------------------------------------------------------
-; Subroutine to change global object animation variables (like rings)
+; Subroutine to change synchronised animation variables (rings, giant rings)
 ; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-
 ; sub_4B64:
 ChangeRingFrame:
-	subq.b	#1,(Logspike_anim_counter).w
-	bpl.s	+
-	move.b	#$B,(Logspike_anim_counter).w
-	subq.b	#1,(Logspike_anim_frame).w ; animate unused log spikes
-	andi.b	#7,(Logspike_anim_frame).w
-+
-	subq.b	#1,(Rings_anim_counter).w
-	bpl.s	+
-	move.b	#7,(Rings_anim_counter).w
-	addq.b	#1,(Rings_anim_frame).w ; animate rings in the level (obj25)
-	andi.b	#3,(Rings_anim_frame).w
-+
-	subq.b	#1,(Unknown_anim_counter).w
-	bpl.s	+
-	move.b	#7,(Unknown_anim_counter).w
-	addq.b	#1,(Unknown_anim_frame).w ; animate nothing (deleted special stage object is my best guess)
-	cmpi.b	#6,(Unknown_anim_frame).w
-	blo.s	+
-	move.b	#0,(Unknown_anim_frame).w
-+
-	tst.b	(Ring_spill_anim_counter).w
-	beq.s	+	; rts
-	moveq	#0,d0
-	move.b	(Ring_spill_anim_counter).w,d0
-	add.w	(Ring_spill_anim_accum).w,d0
-	move.w	d0,(Ring_spill_anim_accum).w
-	rol.w	#7,d0
-	andi.w	#3,d0
-	move.b	d0,(Ring_spill_anim_frame).w ; animate scattered rings (obj37)
-	subq.b	#1,(Ring_spill_anim_counter).w
-+
-	rts
+	; Spiked logs (from Sonic 1)
+	subq.b	#1,(Logspike_anim_counter).w			; has first timer reached 0?
+	bpl.s	.syncRings					; if not, branch
+	move.b	#12-1,(Logspike_anim_counter).w			; reset first timer to 12 frames
+	subq.b	#1,(Logspike_anim_frame).w			; go to the next frame (backwards)
+	andi.b	#7,(Logspike_anim_frame).w			; limit to frames 0-7
+
+.syncRings:
+	; Rings (and Giant Rings)
+	subq.b	#1,(Rings_anim_counter).w			; has second timer reached 0?
+	bpl.s	.syncUnknown					; if not, branch
+	move.b	#8-1,(Rings_anim_counter).w			; reset second timer to 8 frames
+	addq.b	#1,(Rings_anim_frame).w				; go to next frame
+	andi.b	#3,(Rings_anim_frame).w				; limit to frames 0-3
+
+.syncUnknown:
+	; This script has gone unused since even the Sonic 1 prototype.
+	subq.b	#1,(Unknown_anim_counter).w			; has third timer reached 0?
+	bpl.s	.syncScatteredRings				; if not, branch
+	move.b	#8-1,(Unknown_anim_counter).w			; reset third timer to 8 frames
+	addq.b	#1,(Unknown_anim_frame).w			; go to next frame
+	cmpi.b	#6,(Unknown_anim_frame).w			; limit to frames 0-5
+	blo.s	.syncScatteredRings				; if still frame 0-5, branch
+	move.b	#0,(Unknown_anim_frame).w			; set to frame 0 when it reached 6
+
+.syncScatteredRings:
+	; Scattered Rings
+	tst.b	(Ring_spill_anim_counter).w			; is ring loss timer active at all?
+	beq.s	.return						; if not, don't advance animation
+	moveq	#0,d0						; clear d0
+	move.b	(Ring_spill_anim_counter).w,d0			; get remaining ring loss timer
+	add.w	(Ring_spill_anim_accum).w,d0			; add buffered timer vaule
+	move.w	d0,(Ring_spill_anim_accum).w			; set that as the new buffered timer
+	rol.w	#7,d0						; align for speed
+	andi.w	#3,d0						; limit to frames 0-3
+	move.b	d0,(Ring_spill_anim_frame).w			; set as current frame for lost rings
+	subq.b	#1,(Ring_spill_anim_counter).w			; decrease ring loss timer
+
+.return:
+	rts							; return
 ; End of function ChangeRingFrame
 
 
-
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
+; ===========================================================================
+; ---------------------------------------------------------------------------
+; Subroutine to determine if a level ends in signpost or animal capsule.
+; ---------------------------------------------------------------------------
 
 nosignpost macro actid
-	cmpi.w	#actid,(Current_ZoneAndAct).w
-	beq.ATTRIBUTE	+	; rts
+	cmpi.w	#actid,(Current_ZoneAndAct).w			; is this X level?
+	beq.ATTRIBUTE	LevelEnd_SetSignpost.return		; if not, branch
     endm
 
 ; sub_4BD2:
 SetLevelEndType:
-	move.w	#0,(Level_Has_Signpost).w	; set level type to non-signpost
-	tst.w	(Two_player_mode).w	; is it two-player competitive mode?
-	bne.s	LevelEnd_SetSignpost	; if yes, branch
-	nosignpost.w emerald_hill_zone_act_2
-	nosignpost.w metropolis_zone_act_3
-	nosignpost.w wing_fortress_zone_act_1
-	nosignpost.w hill_top_zone_act_2
-	nosignpost.w oil_ocean_zone_act_2
-	nosignpost.s mystic_cave_zone_act_2
-	nosignpost.s casino_night_zone_act_2
-	nosignpost.s chemical_plant_zone_act_2
-	nosignpost.s death_egg_zone_act_1
-	nosignpost.s aquatic_ruin_zone_act_2
-	nosignpost.s sky_chase_zone_act_1
+	move.w	#0,(Level_Has_Signpost).w			; set level type to non-signpost
+	tst.w	(Two_player_mode).w				; is this two-player mode?
+	bne.s	LevelEnd_SetSignpost				; if yes, branch
+	nosignpost.w emerald_hill_zone_act_2			; check for EHZ2
+	nosignpost.w metropolis_zone_act_3			; and MTZ3
+	nosignpost.w wing_fortress_zone_act_1			; and WFZ1 (useless, level has no goal)
+	nosignpost.w hill_top_zone_act_2			; and HTZ2
+	nosignpost.w oil_ocean_zone_act_2			; and OOZ2
+	nosignpost.s mystic_cave_zone_act_2			; and MCZ2
+	nosignpost.s casino_night_zone_act_2			; and CNZ2
+	nosignpost.s chemical_plant_zone_act_2			; and CPZ2
+	nosignpost.s death_egg_zone_act_1			; and DEZ1 (useless, level has no goal)
+	nosignpost.s aquatic_ruin_zone_act_2			; and ARZ2
+	nosignpost.s sky_chase_zone_act_1			; and SCZ1 (useless, level has no goal)
 
 ; loc_4C40:
 LevelEnd_SetSignpost:
-	move.w	#1,(Level_Has_Signpost).w	; set level type to signpost
-+	rts
+	move.w	#1,(Level_Has_Signpost).w			; set level type to signpost
+
+.return:
+	rts							; return
 ; End of function SetLevelEndType
 
 
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-
+; ===========================================================================
+; ---------------------------------------------------------------------------
+; End-of-act signpost pattern loading subroutine. Also locks left boundary.
+; ---------------------------------------------------------------------------
 ; sub_4C48:
 CheckLoadSignpostArt:
-	tst.w	(Level_Has_Signpost).w
-	beq.s	+	; rts
-	tst.w	(Debug_placement_mode).w
-	bne.s	+	; rts
-	move.w	(Camera_X_pos).w,d0
-	move.w	(Camera_Max_X_pos).w,d1
-	subi.w	#$100,d1
-	cmp.w	d1,d0
-	blt.s	SignpostUpdateTailsBounds
-	tst.b	(Update_HUD_timer).w
-	beq.s	SignpostUpdateTailsBounds
-	cmp.w	(Camera_Min_X_pos).w,d1
-	beq.s	SignpostUpdateTailsBounds
-	move.w	d1,(Camera_Min_X_pos).w ; prevent camera from scrolling back to the left
-	tst.w	(Two_player_mode).w
-	bne.s	+	; rts
-	moveq	#PLCID_Signpost,d0 ; <== PLC_1F
-	bra.w	LoadPLC2		; load signpost art
+	tst.w	(Level_Has_Signpost).w				; does this level end in a signpost?
+	beq.s	.return						; if not, do not lock screen or load art
+	tst.w	(Debug_placement_mode).w			; is debug mode being used?
+	bne.s	.return						; if not, do not lock screen or load art
+
+	move.w	(Camera_X_pos).w,d0				; get current X-camera position
+	move.w	(Camera_Max_X_pos).w,d1				; get right level boundary
+	subi.w	#$100,d1					; check for $100 pixels before the right boundary
+	cmp.w	d1,d0						; has Sonic reached the right edge of the level?
+	blt.s	.checkTails					; if not, branch
+
+	tst.b	(Update_HUD_timer).w				; has time already stopped from touching the signpost?
+	beq.s	.checkTails					; if yes, branch
+	cmp.w	(Camera_Min_X_pos).w,d1				; has left boundary already been locked?
+	beq.s	.checkTails					; if yes, branch
+	move.w	d1,(Camera_Min_X_pos).w				; lock left level boundary to current screen position
+	tst.w	(Two_player_mode).w				; is this two-player mode?
+	bne.s	.return						; if not, do not load art (2P signposts are dynamically loaded)
+	moveq	#PLCID_Signpost,d0				; load signpost patterns
+	bra.w	LoadPLC2					; add to new PLC queue
 ; ---------------------------------------------------------------------------
-; loc_4C80:
-SignpostUpdateTailsBounds:
-	tst.w	(Two_player_mode).w
-	beq.s	+	; rts
-	move.w	(Camera_X_pos_P2).w,d0
-	move.w	(Tails_Max_X_pos).w,d1
-	subi.w	#$100,d1
-	cmp.w	d1,d0
-	blt.s	+	; rts
-	tst.b	(Update_HUD_timer_2P).w
-	beq.s	+	; rts
-	cmp.w	(Tails_Min_X_pos).w,d1
-	beq.s	+	; rts
-	move.w	d1,(Tails_Min_X_pos).w ; prevent Tails from going past new left boundary
-+	rts
+; loc_4C80: SignpostUpdateTailsBounds:
+.checkTails:
+	tst.w	(Two_player_mode).w				; is this two-player mode?
+	beq.s	.return						; if not, branch (Tails cannot lock the screen in 1P mode)
+
+	move.w	(Camera_X_pos_P2).w,d0				; get Tails' current X-camera position
+	move.w	(Tails_Max_X_pos).w,d1				; get Tails' right level boundary
+	subi.w	#$100,d1					; check for $100 pixels before Tails' right boundary
+	cmp.w	d1,d0						; has Tails reached the right edge of the level?
+	blt.s	.return						; if not, branch
+
+	tst.b	(Update_HUD_timer_2P).w				; has Tails' timer already stopped from touching the signpost?
+	beq.s	.return						; if yes, branch
+	cmp.w	(Tails_Min_X_pos).w,d1				; has Tails' left boundary already been locked?
+	beq.s	.return						; if yes, branch
+	move.w	d1,(Tails_Min_X_pos).w				; lock Tails' left level boundary to current screen position
+
+.return:
+	rts							; return
 ; End of function CheckLoadSignpostArt
 
 
